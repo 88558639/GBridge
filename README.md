@@ -6,11 +6,11 @@
 
 | GBC（宝可梦·水晶） | NDS（宝可梦·心金） |
 |:---:|:---:|
-| ![GBC](docs/screenshots/01-gbc.jpg) | ![NDS](docs/screenshots/02-nds.jpg) |
+| <img src="docs/screenshots/01-gbc.jpg" width="250"> | <img src="docs/screenshots/02-nds.jpg" width="250"> |
 
 | GBA 竖屏（宝可梦·绿宝石） | GBA 横屏（宝可梦·绿宝石） |
 |:---:|:---:|
-| ![GBA竖屏](docs/screenshots/03-gba-portrait.jpg) | ![GBA横屏](docs/screenshots/04-gba-landscape.jpg) |
+| <img src="docs/screenshots/03-gba-portrait.jpg" width="250"> | <img src="docs/screenshots/04-gba-landscape.jpg" width="250"> |
 
 ## 定制功能
 
