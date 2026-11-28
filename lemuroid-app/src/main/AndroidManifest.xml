@@ -54,7 +54,7 @@
                 <data
                     android:host="${applicationId}"
                     android:pathPattern="/play-game/id/.*"
-                    android:scheme="lemuroid" />
+                    android:scheme="gbridge" />
             </intent-filter>
         </activity>
 
@@ -106,7 +106,7 @@
                 <data
                     android:host="${applicationId}"
                     android:pathPattern="/open-leanback"
-                    android:scheme="lemuroid" />
+                    android:scheme="gbridge" />
             </intent-filter>
         </activity>
 

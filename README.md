@@ -1,6 +1,8 @@
-# Lemuroid 定制版
+# GBridge
 
-基于 [Lemuroid](https://github.com/Swordfish90/Lemuroid) 的 Android 模拟器定制版。在保留原版功能的基础上，针对触控按键、实时时钟、音效和 NDS 显示做了专项优化，并将修复后的 LibretroDroid 源码内置到主工程，实现**一条 Gradle 命令即可构建出完整 APK**。
+GBridge 是一个基于 [Lemuroid](https://github.com/Swordfish90/Lemuroid) 的 Android 模拟器定制版，由 88558639 修改并维护。在保留原版功能的基础上，针对触控按键、实时时钟、音效和 NDS 显示做了专项优化，并将修复后的 LibretroDroid 源码内置到主工程，实现**一条 Gradle 命令即可构建出完整 APK**。
+
+> **修改声明**：本项目是 Lemuroid 的修改版本，修改者 88558639，修改起始日期 2026-11-15。本项目整体遵循 GNU General Public License v3.0（见 `COPYING`）。原作品版权归原作者所有，本项目不承担原作品的责任。
 
 ## 界面预览
 
@@ -11,6 +13,8 @@
 | GBA 竖屏（宝可梦·绿宝石） | GBA 横屏（宝可梦·绿宝石） |
 |:---:|:---:|
 | <img src="docs/screenshots/03-gba-portrait.jpg" width="250"> | <img src="docs/screenshots/04-gba-landscape.jpg" width="250"> |
+
+> 截图拍摄于改名前的定制版本，界面布局与功能与当前版本一致。
 
 ## 定制功能
 
@@ -44,13 +48,22 @@
 
 > 注意：签名密钥 `release.jks` / `debug.keystore` 未被纳入版本控制。如需自行签名，请自行准备密钥并在 `lemuroid-app/build.gradle.kts` 的 `signingConfigs` 中配置。
 
+## 身份与共存
+
+- 应用名：GBridge
+- 包名（applicationId）：`cn.gbridge.zhag`
+- 桌面图标：GBC/GBA/3DS 像素字样六边形标识，经高清重绘与抗锯齿优化，不含上游标识
+- 深度链接 scheme：`gbridge`
+
+由于包名已更换，GBridge 可与官方 Lemuroid 同时安装，两者数据互相独立。
+
 ## 上游项目
 
 本项目基于以下开源项目：
 
-- [Lemuroid](https://github.com/Swordfish90/Lemuroid) — Android 模拟器主工程
-- [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) — Libretro 核心的 Android 封装
-- [Oboe](https://github.com/google/oboe) — 高性能音频库
+- [Lemuroid](https://github.com/Swordfish90/Lemuroid) — Android 模拟器主工程，GPL-3.0
+- [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) — Libretro 核心的 Android 封装，GPL-3.0
+- [Oboe](https://github.com/google/oboe) — 高性能音频库，Apache-2.0
 - [libretro-common](https://github.com/libretro/libretro-common) — Libretro 公共库
 
-Lemuroid 原版支持数十种游戏机（NES、SNES、GB/GBC、GBA、NDS、PSX、N64、PSP、街机等），具备 ROM 扫描、即时存档、云同步、手柄支持、显示滤镜等功能。本定制版完整继承这些能力。
+Lemuroid 原版支持数十种游戏机（NES、SNES、GB/GBC、GBA、NDS、PSX、N64、PSP、街机等），具备 ROM 扫描、即时存档、云同步、手柄支持、显示滤镜等功能。GBridge 完整继承这些能力。
