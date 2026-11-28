@@ -234,4 +234,22 @@
     <string name="tilt_configuration_buttons_l1_r1">L1 - R1</string>
     <string name="tilt_configuration_buttons_l2_r2">L2 - R2</string>
 
+    <!-- Custom build: in-app update -->
+    <string name="gbridge_check_update">Check for updates</string>
+    <string name="gbridge_check_update_subtitle">Current version %1$s</string>
+    <string name="gbridge_update_checking">Checking for updates…</string>
+    <string name="gbridge_update_up_to_date">You are up to date</string>
+    <string name="gbridge_update_check_failed">Update check failed: %1$s</string>
+    <string name="gbridge_update_available">New version %1$s available</string>
+    <string name="gbridge_update_download">Download</string>
+    <string name="gbridge_update_cancel">Cancel</string>
+    <string name="gbridge_update_downloading">Downloading %1$d%%</string>
+    <string name="gbridge_update_download_failed">Download failed, please retry later</string>
+    <string name="gbridge_update_install_title">Download complete</string>
+    <string name="gbridge_update_install_body">Version %1$s is downloaded. Install now?</string>
+    <string name="gbridge_update_install">Install</string>
+    <string name="gbridge_update_permission_title">Permission needed</string>
+    <string name="gbridge_update_permission_body">Allow this app to install unknown apps to apply the update.</string>
+    <string name="gbridge_update_go_settings">Settings</string>
+
 </resources>

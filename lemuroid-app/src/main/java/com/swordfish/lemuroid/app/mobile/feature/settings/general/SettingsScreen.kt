@@ -14,6 +14,9 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.app.utils.update.CheckUpdateSetting
+import com.swordfish.lemuroid.app.utils.update.UpdateDialogs
+import com.swordfish.lemuroid.app.utils.update.rememberUpdateController
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
@@ -46,6 +49,8 @@ fun SettingsScreen(
             .collectAsState(false)
             .value
 
+    val updateController = rememberUpdateController()
+
     LemuroidSettingsPage(modifier = modifier) {
         RomsSettings(
             state = state,
@@ -59,8 +64,10 @@ fun SettingsScreen(
             indexingInProgress = indexingInProgress,
             isSaveSyncSupported = state.isSaveSyncSupported,
             navController = navController,
+            onCheckUpdate = { updateController.check() },
         )
     }
+    UpdateDialogs(controller = updateController)
 }
 
 @Composable
@@ -68,6 +75,7 @@ private fun MiscSettings(
     indexingInProgress: Boolean,
     isSaveSyncSupported: Boolean,
     navController: NavController,
+    onCheckUpdate: () -> Unit,
 ) {
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_category_misc)) },
@@ -81,13 +89,6 @@ private fun MiscSettings(
                 onClick = { navController.navigateToRoute(MainRoute.SETTINGS_SAVE_SYNC) },
             )
         }
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.settings_title_open_cores_selection)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.settings_description_open_cores_selection))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
-        )
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_display_bios_info)) },
             subtitle = {
@@ -103,6 +104,7 @@ private fun MiscSettings(
             },
             onClick = { navController.navigateToRoute(MainRoute.SETTINGS_ADVANCED) },
         )
+        CheckUpdateSetting(onClick = onCheckUpdate)
     }
 }
 
