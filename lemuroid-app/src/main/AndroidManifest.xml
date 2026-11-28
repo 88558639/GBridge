@@ -17,10 +17,12 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+    <!-- Custom build: POST_NOTIFICATIONS is required on Android 13+ (targetSdk 35)
+         so the GameService foreground-service notification can be shown and the
+         service terminates cleanly on quit. The microphone permission stays removed. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-    <!-- Custom build: the microphone and the notification permission are not
-         used any more, so they are not requested at all. -->
 
     <application
         android:name="com.swordfish.lemuroid.app.LemuroidApplication"
