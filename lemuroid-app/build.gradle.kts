@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -7,6 +9,18 @@ plugins {
     id("androidx.baselineprofile")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val signingProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+fun signingPassword(propertyName: String, environmentName: String): String =
+    System.getenv(environmentName)
+        ?: signingProperties.getProperty(propertyName)
+        ?: error("缺少签名密码：请在 local.properties 配置 $propertyName 或设置环境变量 $environmentName")
 
 android {
     defaultConfig {
@@ -86,8 +100,8 @@ android {
         maybeCreate("release").apply {
             storeFile = file("$rootDir/release.jks")
             keyAlias = "lemuroid"
-            storePassword = "lemuroid"
-            keyPassword = "lemuroid"
+            storePassword = signingPassword("gbridge.storePassword", "GBRIDGE_STORE_PASSWORD")
+            keyPassword = signingPassword("gbridge.keyPassword", "GBRIDGE_KEY_PASSWORD")
         }
     }
 
