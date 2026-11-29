@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/icon.png" width="96" alt="GBridge Logo"></p>
 
-<p align="center"><strong>掌机模拟 · Lemuroid 定制版</strong></p>
+<p align="center"><strong>ＧＢｒｉｄｇｅ</strong></p>
 
 > **修改声明**：
 GBridge 是一个基于 [Lemuroid](https://github.com/Swordfish90/Lemuroid) 的 Android 模拟器定制版，由 88558639 修改并维护。在保留原版功能的基础上，针对触控按键、实时时钟、音效和 NDS 显示做了专项优化。
