@@ -1,8 +1,9 @@
 # GBridge
 
-GBridge 是一个基于 [Lemuroid](https://github.com/Swordfish90/Lemuroid) 的 Android 模拟器定制版，由 88558639 修改并维护。在保留原版功能的基础上，针对触控按键、实时时钟、音效和 NDS 显示做了专项优化，并将修复后的 LibretroDroid 源码内置到主工程，实现**一条 Gradle 命令即可构建出完整 APK**。
+> **修改声明**：
+GBridge 是一个基于 [Lemuroid](https://github.com/Swordfish90/Lemuroid) 的 Android 模拟器定制版，由 88558639 修改并维护。在保留原版功能的基础上，针对触控按键、实时时钟、音效和 NDS 显示做了专项优化。
+> 修改起始日期 2026-11-15。本项目整体遵循 GNU General Public License v3.0（见 `COPYING`）。原作品版权归原作者所有，本项目不承担原作品的责任。
 
-> **修改声明**：本项目是 Lemuroid 的修改版本，修改者 88558639，修改起始日期 2026-11-15。本项目整体遵循 GNU General Public License v3.0（见 `COPYING`）。原作品版权归原作者所有，本项目不承担原作品的责任。
 
 ## 界面预览
 
