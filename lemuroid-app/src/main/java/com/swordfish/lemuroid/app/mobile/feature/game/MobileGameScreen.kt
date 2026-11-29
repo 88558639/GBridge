@@ -1,5 +1,9 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.graphics.RectF
 import android.view.KeyEvent
 import androidx.compose.foundation.background
@@ -65,6 +69,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls.Companion.MENU_LOADING_ANIMATION_MILLIS
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.touchinput.controller.R
@@ -379,6 +384,25 @@ private fun formatScale(value: Float): String =
 
 @Composable
 fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
+    // Rotation policy, per console:
+    //   GBA          -> follows the device in both directions; its portrait and landscape
+    //                   key layouts are both adapted;
+    //   GB / GBC     -> portrait only, there is no adapted landscape layout;
+    //   NDS          -> portrait only, the dual-screen layout is stacked vertically.
+    // FULL_SENSOR behaves like "auto-rotate on" for this screen alone: it follows the
+    // device even when the system auto-rotate switch is off, and because it is an
+    // activity-scoped request, leaving the game restores the launcher untouched.
+    val hostActivity = LocalContext.current.findActivity()
+    LaunchedEffect(viewModel.systemId) {
+        hostActivity?.requestedOrientation =
+            when (viewModel.systemId) {
+                SystemID.GBA.dbname -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                SystemID.GB.dbname, SystemID.GBC.dbname, SystemID.NDS.dbname ->
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isLandscape = constraints.maxWidth > constraints.maxHeight
         val density = LocalDensity.current
@@ -1757,4 +1781,13 @@ private fun GameScreenRunningCentralMenu(
             icon = R.drawable.button_menu,
         )
     }
+}
+/** Nearest Activity behind a (possibly wrapped) Compose context. */
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
 }

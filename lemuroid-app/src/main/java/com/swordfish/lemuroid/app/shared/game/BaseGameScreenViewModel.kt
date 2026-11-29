@@ -95,6 +95,10 @@ class BaseGameScreenViewModel(
     }
 
     private val sideEffects = GameViewModelSideEffects(viewModelScope)
+
+    /** DB id of the running console ("gb", "gbc", "gba", "nds", …); used for rotation policy. */
+    val systemId: String = system.id.dbname
+
     val retroGameView =
         GameViewModelRetroGameView(
             appContext,
