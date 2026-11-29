@@ -48,6 +48,8 @@ object BundledCovers {
             "crystal" to "宝可梦水晶",
             "yellow" to "宝可梦黄",
             "pikachu" to "宝可梦黄",
+            "moon" to "宝可梦月",
+            "sun" to "宝可梦日",
             "silver" to "宝可梦银",
             "gold" to "宝可梦金",
             "black" to "宝可梦黑",
@@ -76,11 +78,15 @@ object BundledCovers {
 
     fun modelFor(context: Context, game: Game): Model? {
         val clean = GameUtils.cleanTitle(game.title)
-        // User-confirmed equivalences: ROM titles may write 心之金 / 魂之银.
+        // User-confirmed equivalences: ROM titles may write these variants.
         val compact =
             clean.replace(Regex("\\s+"), "")
                 .replace("心之金", "心金")
                 .replace("魂之银", "魂银")
+                .replace("心灵之金", "心金")
+                .replace("灵魂之银", "魂银")
+                .replace("太阳", "日")
+                .replace("月亮", "月")
         val lower = clean.lowercase()
         val list = assets(context)
         val stem =
