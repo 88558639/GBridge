@@ -33,7 +33,7 @@ object Updater {
      * The app's own versionName is inherited from upstream Lemuroid (1.17.0) and does not
      * represent the GBridge release number, so it is intentionally not used here.
      */
-    const val APP_VERSION = "1.0.0"
+    const val APP_VERSION = "1.0.1"
 
     /**
      * Download mirrors, tried in order. Each entry is a prefix prepended to the raw GitHub
@@ -46,7 +46,7 @@ object Updater {
         ""
     )
 
-    data class UpdateInfo(val version: String, val apkUrl: String, val body: String)
+    data class UpdateInfo(val version: String, val apkUrl: String, val body: String, val sha256: String = "")
 
     /** Set by [check] on a network / parse failure, so the manual path can report it. */
     @Volatile
@@ -98,15 +98,18 @@ object Updater {
                     val body = json.optString("body").orEmpty()
                     val assets = json.getJSONArray("assets")
                     var apkUrl: String? = null
+                    var apkSha = ""
                     for (i in 0 until assets.length()) {
                         val a = assets.getJSONObject(i)
                         if (a.getString("name").endsWith(".apk")) {
                             apkUrl = a.getString("browser_download_url")
+                            // GitHub 对 asset 给出 digest（形如 "sha256:..."），下载后据此验包。
+                            apkSha = a.optString("digest").removePrefix("sha256:")
                             break
                         }
                     }
                     lastError = null
-                    if (apkUrl != null) UpdateInfo(tag, apkUrl, body) else null
+                    if (apkUrl != null) UpdateInfo(tag, apkUrl, body, apkSha) else null
                 }
             } finally {
                 conn.disconnect()
@@ -121,11 +124,21 @@ object Updater {
     fun download(info: UpdateInfo, outFile: File, onProgress: (Int) -> Unit): Boolean {
         cancelled = false
         outFile.parentFile?.mkdirs()
+        val haveDigest = info.sha256.isNotEmpty()
         for (mirror in MIRRORS) {
             if (cancelled) return false
+            // 拿不到官方校验值时第三方镜像不可信，只走直连 GitHub（TLS 到 github.com）。
+            if (!haveDigest && mirror.isNotEmpty()) continue
             val url = if (mirror.isEmpty()) info.apkUrl else mirror + info.apkUrl
             Log.i(TAG, "update download try: $url")
-            if (downloadSingle(url, outFile, onProgress)) return true
+            if (downloadSingle(url, outFile, onProgress)) {
+                if (!haveDigest) return true
+                val actual = runCatching { sha256(outFile) }.getOrDefault("")
+                if (actual.equals(info.sha256, ignoreCase = true)) return true
+                // 镜像投递了篡改/损坏的包：丢弃后换下一个源重试。
+                Log.w(TAG, "sha256 mismatch from ${mirror.ifEmpty { "direct" }}: expected=${info.sha256} actual=$actual")
+                outFile.delete()
+            }
             if (cancelled) return false
         }
         return false
