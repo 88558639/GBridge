@@ -17,44 +17,78 @@ import com.swordfish.lemuroid.common.graphics.ColorUtils
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 /**
- * Box art bundled in assets/covers, matched to a game by title keywords and
- * checked against its system. The art is printed on the cartridge label of a
- * [CartridgeDrawable] composite, so the home grid shows real artwork instead of
- * text while keeping the physical cartridge silhouette of each system.
+ * Box art bundled in assets/covers. Matching is filename-driven: the cleaned game
+ * title (whitespace removed) must contain the image's filename stem, longest stem
+ * first (宝可梦黑2 before 宝可梦黑, 宝可梦红宝石 before 宝可梦红). English ROM
+ * names go through a fixed alias table, not fuzzy guessing.
  */
 object BundledCovers {
     data class Model(val asset: String, val title: String, val systemId: String, val accent: Int)
 
-    fun modelFor(game: Game): Model? {
-        val t = GameUtils.cleanTitle(game.title).lowercase()
-        val sys = game.systemId
-        val key =
-            when {
-                t.contains("水晶") || t.contains("crystal") -> "gbc_crystal"
-                t.contains("绿宝石") || t.contains("emerald") -> "gba_emerald"
-                t.contains("红宝石") || t.contains("ruby") -> "gba_ruby"
-                t.contains("蓝宝石") || t.contains("sapphire") -> "gba_sapphire"
-                t.contains("火红") || t.contains("firered") -> "gba_firered"
-                t.contains("叶绿") || t.contains("leafgreen") -> "gba_leafgreen"
-                t.contains("心金") || t.contains("心之金") || t.contains("heartgold") -> "nds_heartgold"
-                t.contains("魂银") || t.contains("魂之银") || t.contains("soulsilver") -> "nds_soulsilver"
-                t.contains("钻石") || t.contains("diamond") -> "nds_diamond"
-                t.contains("珍珠") || t.contains("pearl") -> "nds_pearl"
-                t.contains("白金") || t.contains("platinum") -> "nds_platinum"
-                t.contains("黑2") || t.contains("black2") -> null
-                t.contains("白2") || t.contains("white2") -> null
-                t.contains("黑") || t.contains("black") -> "nds_black"
-                t.contains("白") || t.contains("white") -> "nds_white"
-                sys == "gbc" && (t.contains("金") || t.contains("gold")) -> "gbc_gold"
-                sys == "gbc" && (t.contains("银") || t.contains("silver")) -> "gbc_silver"
-                sys == "gb" && (t.contains("黄") || t.contains("yellow") || t.contains("皮卡丘")) -> "gb_yellow"
-                sys == "gb" && (t.contains("红") || t.contains("red")) -> "gb_red"
-                sys == "gb" && (t.contains("绿") || t.contains("green")) -> "gb_green"
-                sys == "gb" && (t.contains("蓝") || t.contains("blue")) -> "gb_blue"
-                else -> null
-            } ?: return null
-        if (key.substringBefore('_') != sys) return null
-        return Model(key, GameUtils.cleanTitle(game.title), sys, ColorUtils.randomColor(game.title))
+    private val ALIASES =
+        listOf(
+            "heart gold" to "宝可梦心金",
+            "heartgold" to "宝可梦心金",
+            "soul silver" to "宝可梦魂银",
+            "soulsilver" to "宝可梦魂银",
+            "leaf green" to "宝可梦叶绿",
+            "leafgreen" to "宝可梦叶绿",
+            "fire red" to "宝可梦火红",
+            "firered" to "宝可梦火红",
+            "black 2" to "宝可梦黑2",
+            "black2" to "宝可梦黑2",
+            "white 2" to "宝可梦白2",
+            "white2" to "宝可梦白2",
+            "platinum" to "宝可梦白金",
+            "diamond" to "宝可梦钻石",
+            "pearl" to "宝可梦珍珠",
+            "emerald" to "宝可梦绿宝石",
+            "sapphire" to "宝可梦蓝宝石",
+            "ruby" to "宝可梦红宝石",
+            "crystal" to "宝可梦水晶",
+            "yellow" to "宝可梦黄",
+            "pikachu" to "宝可梦黄",
+            "silver" to "宝可梦银",
+            "gold" to "宝可梦金",
+            "black" to "宝可梦黑",
+            "white" to "宝可梦白",
+            "green" to "宝可梦绿",
+            "blue" to "宝可梦蓝",
+            "red" to "宝可梦红",
+        ).sortedByDescending { it.first.length }
+
+    @Volatile private var cached: List<Pair<String, String>>? = null
+
+    /** (filename stem, full filename), longest stem first. */
+    private fun assets(context: Context): List<Pair<String, String>> {
+        cached?.let { return it }
+        return synchronized(this) {
+            cached
+                ?: runCatching {
+                    context.assets.list("covers")
+                        ?.filter { it.endsWith(".jpg") || it.endsWith(".png") }
+                        ?.map { it.substringBeforeLast('.') to it }
+                        ?.sortedByDescending { it.first.length }
+                        ?: emptyList()
+                }.getOrDefault(emptyList()).also { cached = it }
+        }
+    }
+
+    fun modelFor(context: Context, game: Game): Model? {
+        val clean = GameUtils.cleanTitle(game.title)
+        // User-confirmed equivalences: ROM titles may write 心之金 / 魂之银.
+        val compact =
+            clean.replace(Regex("\\s+"), "")
+                .replace("心之金", "心金")
+                .replace("魂之银", "魂银")
+        val lower = clean.lowercase()
+        val list = assets(context)
+        val stem =
+            list.firstOrNull { compact.contains(it.first) }?.first
+                ?: ALIASES.firstOrNull { lower.contains(it.first) }?.second
+                ?: return null
+        val asset = list.firstOrNull { it.first == stem }?.second ?: return null
+        return Model(asset, clean, game.systemId, ColorUtils.randomColor(game.title))
     }
 }
 
@@ -66,7 +100,7 @@ class BundledCoverFetcher(
     override suspend fun fetch(): FetchResult? {
         val art =
             runCatching {
-                context.assets.open("covers/${model.asset}.jpg").use { BitmapFactory.decodeStream(it) }
+                context.assets.open("covers/${model.asset}").use { BitmapFactory.decodeStream(it) }
             }.getOrNull() ?: return null
         val out = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
         CartridgeDrawable(model.title, model.systemId, model.accent, art).apply {

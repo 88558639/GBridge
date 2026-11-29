@@ -22,7 +22,7 @@ object CoverUtils {
     ) {
         if (imageView == null) return
 
-        imageView.load(coverModel(game), imageView.context.imageLoader) {
+        imageView.load(coverModel(imageView.context, game), imageView.context.imageLoader) {
             val fallbackDrawable = getFallbackDrawable(game)
             fallback(fallbackDrawable)
             error(fallbackDrawable)
@@ -60,8 +60,8 @@ object CoverUtils {
     }
 
     /** Bundled box art first, then the NDS ROM banner icon, then libretro thumbnails. */
-    fun coverModel(game: Game): Any? =
-        BundledCovers.modelFor(game)
+    fun coverModel(context: Context, game: Game): Any? =
+        BundledCovers.modelFor(context, game)
             ?: if (game.systemId == "nds") NdsBannerIcon.modelFor(game) else game.coverFrontUrl
 
     fun getFallbackDrawable(game: Game) =

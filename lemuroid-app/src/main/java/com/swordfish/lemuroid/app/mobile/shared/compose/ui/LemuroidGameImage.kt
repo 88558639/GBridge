@@ -28,7 +28,7 @@ fun LemuroidGameImage(
     AsyncImage(
         model =
             ImageRequest.Builder(LocalContext.current)
-                .data(CoverUtils.coverModel(game))
+                .data(CoverUtils.coverModel(LocalContext.current, game))
                 .build(),
         contentDescription = game.title,
         modifier =
