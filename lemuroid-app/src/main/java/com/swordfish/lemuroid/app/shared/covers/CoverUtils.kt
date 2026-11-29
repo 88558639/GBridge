@@ -8,6 +8,7 @@ import coil.imageLoader
 import coil.load
 import coil.memory.MemoryCache
 import coil.request.CachePolicy
+import com.swordfish.lemuroid.app.utils.games.GameUtils
 import com.swordfish.lemuroid.common.drawable.CartridgeDrawable
 import com.swordfish.lemuroid.common.graphics.ColorUtils
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -21,7 +22,7 @@ object CoverUtils {
     ) {
         if (imageView == null) return
 
-        imageView.load(game.coverFrontUrl, imageView.context.imageLoader) {
+        imageView.load(coverModel(game), imageView.context.imageLoader) {
             val fallbackDrawable = getFallbackDrawable(game)
             fallback(fallbackDrawable)
             error(fallbackDrawable)
@@ -51,11 +52,20 @@ object CoverUtils {
             .diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .respectCacheHeaders(false)
+            .components {
+                add(NdsBannerFetcher.Factory())
+                add(BundledCoverFetcher.Factory())
+            }
             .build()
     }
 
+    /** Bundled box art first, then the NDS ROM banner icon, then libretro thumbnails. */
+    fun coverModel(game: Game): Any? =
+        BundledCovers.modelFor(game)
+            ?: if (game.systemId == "nds") NdsBannerIcon.modelFor(game) else game.coverFrontUrl
+
     fun getFallbackDrawable(game: Game) =
-        CartridgeDrawable(game.title, game.systemId, computeColor(game))
+        CartridgeDrawable(GameUtils.cleanTitle(game.title), game.systemId, computeColor(game))
 
     fun getFallbackRemoteUrl(game: Game): String {
         val color = Integer.toHexString(computeColor(game)).substring(2)

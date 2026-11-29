@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.common.drawable
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -16,10 +17,11 @@ import android.text.TextUtils
 import androidx.core.graphics.ColorUtils
 
 /**
- * Offline fallback cover shaped like a game cartridge (or a disc for disc-based
- * systems), with the full game title printed on the label. Replaces the old
- * letter-only [TextDrawable] so libraries whose names never match the libretro
- * thumbnail database (e.g. Chinese ROM names) still get a meaningful cover.
+ * Offline cover shaped like the real cartridge of each system (GB/GBC grip-ridged
+ * grey cart, wide dark GBA cart with a top-left bevel, small NDS cart with a side
+ * notch, tall NES cart with bottom grooves, rounded SNES/MD/N64 carts, discs for
+ * disc-based systems). When [labelArt] is given the artwork is printed on the
+ * label instead of text; otherwise the clean game title is printed.
  *
  * All geometry is proportional to [bounds], so it renders at any tile size.
  */
@@ -27,8 +29,9 @@ class CartridgeDrawable(
     private val title: String,
     private val systemId: String,
     private val accentColor: Int,
+    private val labelArt: Bitmap? = null,
 ) : Drawable() {
-    private enum class Style { GB, GBC, GBA, NDS, GENERIC, DISC }
+    private enum class Style { GB, GBC, GBA, NDS, NES, SNES, MD, N64, GENERIC, DISC }
 
     private val style =
         when (systemId.lowercase()) {
@@ -36,6 +39,10 @@ class CartridgeDrawable(
             "gbc" -> Style.GBC
             "gba" -> Style.GBA
             "nds" -> Style.NDS
+            "nes" -> Style.NES
+            "snes" -> Style.SNES
+            "md" -> Style.MD
+            "n64" -> Style.N64
             "psx", "psp", "scd" -> Style.DISC
             else -> Style.GENERIC
         }
@@ -46,6 +53,10 @@ class CartridgeDrawable(
             Style.GBC -> ColorUtils.blendARGB(accentColor, Color.WHITE, 0.55f)
             Style.GBA -> Color.rgb(51, 51, 51)
             Style.NDS -> Color.rgb(227, 227, 227)
+            Style.NES -> Color.rgb(74, 74, 74)
+            Style.SNES -> Color.rgb(168, 168, 168)
+            Style.MD -> Color.rgb(26, 26, 26)
+            Style.N64 -> Color.rgb(120, 120, 120)
             Style.GENERIC -> Color.rgb(90, 90, 90)
             Style.DISC -> Color.rgb(30, 30, 30)
         }
@@ -54,13 +65,13 @@ class CartridgeDrawable(
     private val titleColor = Color.rgb(20, 20, 20)
 
     private val bodyPaint = fillPaint(bodyColor)
-    private val outlinePaint =
-        strokePaint(darken(bodyColor, 0.6f)).apply { strokeWidth = 0f }
+    private val outlinePaint = strokePaint(darken(bodyColor, 0.6f))
     private val ridgePaint = strokePaint(darken(bodyColor, 0.78f))
-    private val notchPaint = fillPaint(darken(bodyColor, 0.7f))
     private val labelPaint = fillPaint(labelColor)
-    private val stripPaint = fillPaint(accentColor)
+    private val labelBorderPaint = strokePaint(accentColor)
+    private val artPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
     private val discGroovePaint = strokePaint(Color.rgb(58, 58, 58))
+    private val discLabelPaint = fillPaint(Color.WHITE)
     private val holePaint = fillPaint(Color.rgb(17, 17, 17))
 
     private val titlePaint =
@@ -68,16 +79,11 @@ class CartridgeDrawable(
             color = titleColor
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
-    private val stripPaintText =
-        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        }
 
     private val allPaints =
         listOf(
-            bodyPaint, outlinePaint, ridgePaint, notchPaint, labelPaint,
-            stripPaint, discGroovePaint, holePaint, titlePaint, stripPaintText,
+            bodyPaint, outlinePaint, ridgePaint, labelPaint, labelBorderPaint,
+            artPaint, discGroovePaint, discLabelPaint, holePaint, titlePaint,
         )
 
     private var alpha = 255
@@ -101,112 +107,184 @@ class CartridgeDrawable(
     }
 
     private fun drawCartridge(canvas: Canvas, s: Float) {
-        val left = 0.08f * s
-        val top = 0.06f * s
-        val right = 0.92f * s
-        val bottom = 0.94f * s
-        val w = right - left
-        val h = bottom - top
-        val r = 0.035f * s
-        val cut = 0.12f * w
-        val cutLeft = style == Style.GBA
+        // Real-world proportions: GB/GBC tall, GBA wide and short, NDS small square.
+        val bw =
+            when (style) {
+                Style.GB, Style.GBC -> 0.78f
+                Style.GBA -> 0.88f
+                Style.NDS -> 0.70f
+                Style.NES -> 0.72f
+                Style.SNES, Style.MD, Style.N64 -> 0.84f
+                else -> 0.80f
+            }
+        val bh =
+            when (style) {
+                Style.GB, Style.GBC -> 0.86f
+                Style.GBA -> 0.64f
+                Style.NDS -> 0.76f
+                Style.NES -> 0.88f
+                Style.SNES, Style.MD, Style.N64 -> 0.78f
+                else -> 0.84f
+            }
+        val w = bw * s
+        val h = bh * s
+        val left = (s - w) / 2f
+        val top = (s - h) / 2f
+        val right = left + w
+        val bottom = top + h
+
+        val roundedTop = style == Style.SNES || style == Style.MD || style == Style.N64
+        val r = if (roundedTop) 0.02f * s else 0.018f * s
+        val topR = if (roundedTop) 0.10f * w else r
+        val bevelLeft = style == Style.GBA
+        val cut =
+            when (style) {
+                Style.GB, Style.GBC -> 0.13f * w
+                Style.GBA -> 0.10f * w
+                Style.NDS -> 0.12f * w
+                Style.GENERIC -> 0.10f * w
+                else -> 0f
+            }
+        // Side keying notch: GBA on the right edge, NDS on the left edge.
+        val notchDepth = if (style == Style.GBA || style == Style.NDS) 0.045f * w else 0f
+        val notchY0 = top + 0.10f * h
+        val notchY1 = top + 0.24f * h
 
         outlinePaint.strokeWidth = 0.012f * s
         path.reset()
-        if (cutLeft) {
+        if (bevelLeft) {
             path.moveTo(left + cut, top)
-            path.lineTo(right - r, top)
-            path.quadTo(right, top, right, top + r)
-            path.lineTo(right, bottom - r)
-            path.quadTo(right, bottom, right - r, bottom)
-            path.lineTo(left + r, bottom)
-            path.quadTo(left, bottom, left, bottom - r)
-            path.lineTo(left, top + cut)
-            path.close()
         } else {
-            path.moveTo(left + r, top)
+            path.moveTo(left + topR, top)
+        }
+        if (cut > 0f && !bevelLeft) {
             path.lineTo(right - cut, top)
             path.lineTo(right, top + cut)
-            path.lineTo(right, bottom - r)
-            path.quadTo(right, bottom, right - r, bottom)
-            path.lineTo(left + r, bottom)
-            path.quadTo(left, bottom, left, bottom - r)
-            path.lineTo(left, top + r)
-            path.quadTo(left, top, left + r, top)
-            path.close()
+        } else {
+            path.lineTo(right - topR, top)
+            path.quadTo(right, top, right, top + topR)
         }
+        if (style == Style.GBA) {
+            path.lineTo(right, notchY0)
+            path.lineTo(right - notchDepth, notchY0)
+            path.lineTo(right - notchDepth, notchY1)
+            path.lineTo(right, notchY1)
+        }
+        path.lineTo(right, bottom - r)
+        path.quadTo(right, bottom, right - r, bottom)
+        path.lineTo(left + r, bottom)
+        path.quadTo(left, bottom, left, bottom - r)
+        if (style == Style.NDS) {
+            path.lineTo(left, notchY1)
+            path.lineTo(left + notchDepth, notchY1)
+            path.lineTo(left + notchDepth, notchY0)
+            path.lineTo(left, notchY0)
+        }
+        if (bevelLeft) {
+            path.lineTo(left, top + cut)
+        } else {
+            path.lineTo(left, top + topR)
+            path.quadTo(left, top, left + topR, top)
+        }
+        path.close()
         canvas.drawPath(path, bodyPaint)
         canvas.drawPath(path, outlinePaint)
 
-        if (style == Style.GB || style == Style.GBC || style == Style.NDS) {
-            ridgePaint.strokeWidth = 0.012f * s
-            val x0 = left + 0.10f * w
-            val x1 = right - 0.16f * w
-            for (f in floatArrayOf(0.05f, 0.09f, 0.13f)) {
-                val y = top + f * h
-                canvas.drawLine(x0, y, x1, y, ridgePaint)
-            }
+        ridgePaint.strokeWidth = 0.012f * s
+        when (style) {
+            Style.GB, Style.GBC ->
+                for (f in floatArrayOf(0.045f, 0.075f, 0.105f, 0.135f)) {
+                    val y = top + f * h
+                    canvas.drawLine(left + 0.08f * w, y, right - 0.08f * w, y, ridgePaint)
+                }
+            Style.NDS ->
+                for (f in floatArrayOf(0.06f, 0.10f)) {
+                    val y = top + f * h
+                    canvas.drawLine(left + 0.15f * w, y, right - 0.15f * w, y, ridgePaint)
+                }
+            Style.NES ->
+                for (f in floatArrayOf(0.06f, 0.10f, 0.14f, 0.18f)) {
+                    val y = bottom - f * h
+                    canvas.drawLine(left + 0.10f * w, y, right - 0.10f * w, y, ridgePaint)
+                }
+            Style.GENERIC ->
+                for (f in floatArrayOf(0.05f, 0.09f, 0.13f)) {
+                    val y = top + f * h
+                    canvas.drawLine(left + 0.10f * w, y, right - 0.16f * w, y, ridgePaint)
+                }
+            else -> {}
         }
 
-        val lx = left + 0.11f * w
-        val rx = right - 0.11f * w
-        val ly = top + (if (style == Style.GBA) 0.16f else 0.21f) * h
-        val ry = bottom - 0.09f * h
-        val lr = 0.02f * s
+        val labelFx0: Float
+        val labelFx1: Float
+        val labelFy0: Float
+        val labelFy1: Float
+        when (style) {
+            Style.GB, Style.GBC -> {
+                labelFx0 = 0.10f; labelFx1 = 0.90f; labelFy0 = 0.22f; labelFy1 = 0.94f
+            }
+            Style.GBA -> {
+                labelFx0 = 0.08f; labelFx1 = 0.92f; labelFy0 = 0.14f; labelFy1 = 0.90f
+            }
+            Style.NDS -> {
+                labelFx0 = 0.10f; labelFx1 = 0.90f; labelFy0 = 0.16f; labelFy1 = 0.94f
+            }
+            Style.NES -> {
+                labelFx0 = 0.10f; labelFx1 = 0.90f; labelFy0 = 0.06f; labelFy1 = 0.66f
+            }
+            Style.SNES, Style.MD, Style.N64 -> {
+                labelFx0 = 0.12f; labelFx1 = 0.88f; labelFy0 = 0.18f; labelFy1 = 0.86f
+            }
+            else -> {
+                labelFx0 = 0.11f; labelFx1 = 0.89f; labelFy0 = 0.21f; labelFy1 = 0.91f
+            }
+        }
+        val lx = left + labelFx0 * w
+        val rx = left + labelFx1 * w
+        val ly = top + labelFy0 * h
+        val ry = top + labelFy1 * h
         val labelW = rx - lx
         val labelH = ry - ly
-        val stripH = 0.17f * labelH
+        val lr = 0.02f * s
 
-        rect.set(lx, ly, rx, ry)
-        canvas.drawRoundRect(rect, lr, lr, stripPaint)
-        path.reset()
-        path.moveTo(lx, ly + stripH)
-        path.lineTo(rx, ly + stripH)
-        path.lineTo(rx, ry - lr)
-        path.quadTo(rx, ry, rx - lr, ry)
-        path.lineTo(lx + lr, ry)
-        path.quadTo(lx, ry, lx, ry - lr)
-        path.close()
-        canvas.drawPath(path, labelPaint)
+        val art = labelArt
+        if (art != null && art.width > 0 && art.height > 0) {
+            // Printed label: keep the artwork's aspect ratio inside the label area.
+            val ar = art.width.toFloat() / art.height
+            var aw = labelW
+            var ah = aw / ar
+            if (ah > labelH) {
+                ah = labelH
+                aw = ah * ar
+            }
+            val ax = lx + (labelW - aw) / 2f
+            val ay = ly + (labelH - ah) / 2f
+            rect.set(ax, ay, ax + aw, ay + ah)
+            canvas.drawBitmap(art, null, rect, artPaint)
+            labelBorderPaint.strokeWidth = 0.015f * s
+            canvas.drawRect(rect, labelBorderPaint)
+        } else {
+            rect.set(lx, ly, rx, ry)
+            canvas.drawRoundRect(rect, lr, lr, labelPaint)
+            labelBorderPaint.strokeWidth = 0.015f * s
+            canvas.drawRoundRect(rect, lr, lr, labelBorderPaint)
 
-        val systemLabel = systemLabel()
-        if (systemLabel.isNotEmpty()) {
-            val pad = 0.04f * labelW
-            val layout =
-                fitLayout(
-                    systemLabel, stripPaintText, (labelW - 2 * pad).toInt(),
-                    (stripH * 0.72f).toInt(), 1, stripH * 0.5f,
-                )
-            canvas.save()
-            canvas.translate(
-                lx + (labelW - layout.width) / 2f,
-                ly + (stripH - layout.height) / 2f,
-            )
-            layout.draw(canvas)
-            canvas.restore()
-        }
-
-        if (title.isNotEmpty()) {
-            val padX = 0.06f * labelW
-            val padY = 0.07f * labelH
-            val tx = lx + padX
-            val ty = ly + stripH + padY
-            val maxW = (labelW - 2 * padX).toInt()
-            val maxH = (ry - ty - padY).toInt()
-            if (maxW > 0 && maxH > 0) {
-                val layout = fitLayout(title, titlePaint, maxW, maxH, 4, maxH * 0.30f)
-                canvas.save()
-                canvas.translate(tx, ty + (maxH - layout.height) / 2f)
-                layout.draw(canvas)
-                canvas.restore()
+            if (title.isNotEmpty()) {
+                val padX = 0.08f * labelW
+                val padY = 0.10f * labelH
+                val tx = lx + padX
+                val ty = ly + padY
+                val maxW = (labelW - 2 * padX).toInt()
+                val maxH = (labelH - 2 * padY).toInt()
+                if (maxW > 0 && maxH > 0) {
+                    val layout = fitLayout(title, titlePaint, maxW, maxH, 4, maxH * 0.30f)
+                    canvas.save()
+                    canvas.translate(tx, ty + (maxH - layout.height) / 2f)
+                    layout.draw(canvas)
+                    canvas.restore()
+                }
             }
         }
-
-        rect.set(
-            left + 0.33f * w, bottom - 0.055f * h,
-            left + 0.67f * w, bottom - 0.02f * h,
-        )
-        canvas.drawRect(rect, notchPaint)
     }
 
     private fun drawDisc(canvas: Canvas, s: Float) {
@@ -219,9 +297,8 @@ class CartridgeDrawable(
             canvas.drawCircle(cx, cy, radius * f, discGroovePaint)
         }
         val labelRadius = radius * 0.60f
-        stripPaint.color = ColorUtils.blendARGB(accentColor, Color.WHITE, 0.35f)
-        canvas.drawCircle(cx, cy, labelRadius, stripPaint)
-        stripPaint.color = accentColor
+        discLabelPaint.color = ColorUtils.blendARGB(accentColor, Color.WHITE, 0.35f)
+        canvas.drawCircle(cx, cy, labelRadius, discLabelPaint)
 
         if (title.isNotEmpty()) {
             val maxW = (labelRadius * 1.05f).toInt()
@@ -261,20 +338,6 @@ class CartridgeDrawable(
         }
         return layout
     }
-
-    private fun systemLabel(): String =
-        when (systemId.lowercase()) {
-            "gb" -> "GAME BOY"
-            "gbc" -> "GAME BOY COLOR"
-            "gba" -> "GAME BOY ADVANCE"
-            "nds" -> "NINTENDO DS"
-            "nes" -> "NES"
-            "snes" -> "SUPER NES"
-            "md" -> "MEGA DRIVE"
-            "psx" -> "PLAYSTATION"
-            "psp" -> "PSP"
-            else -> systemId.uppercase()
-        }
 
     private fun fillPaint(color: Int) =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
