@@ -18,40 +18,71 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import java.io.InputStream
 
 /**
- * Reads the icon embedded in a Nintendo DS ROM banner, the same idea Azahar uses
- * for 3DS SMDH icons: the artwork ships inside the game file, so no network or
- * name matching is needed. The 32x32 4bpp tile icon is decoded with the banner
- * palette and composited nearest-neighbour onto a square background.
+ * Reads the icon embedded in a Nintendo DS ROM banner — the artwork ships inside the game
+ * file, so no network or name matching is needed.
+ *
+ * Banner versions 1..3 carry a 4bpp 32x32 icon plus a 16-colour palette (banner record
+ * 0x240 bytes). DSi-enhanced banners (version 0x0103) switch to an 8bpp icon with a
+ * 256-colour palette and a longer record (0x23C0 bytes), so they must be decoded
+ * separately instead of being pushed through the 4bpp layout, which produced noise.
  */
 object NdsBannerIcon {
     /** Custom Coil model: a plain String would be mapped to Uri before fetcher lookup. */
     data class Model(val fileUri: String)
 
+    private const val HEADER_SIZE = 0x80
+    private const val BANNER_DS_BYTES = 0x240
+    private const val BANNER_DSI_BYTES = 0x23C0
+    private const val DSI_VERSION = 0x0103
+    private const val ICON_OFFSET = 0x20
+    private const val DS_PALETTE_OFFSET = 0x220
+    private const val DSI_PALETTE_OFFSET = 0x420
+
     fun modelFor(game: Game): Model = Model(game.fileUri)
 
-    fun read(context: Context, fileUri: String): Bitmap? {
-        return runCatching {
+    fun read(context: Context, fileUri: String): Bitmap? =
+        runCatching {
             context.contentResolver.openInputStream(Uri.parse(fileUri))?.use { input ->
-                val header = ByteArray(0x80)
+                val header = ByteArray(HEADER_SIZE)
                 if (!readFully(input, header)) return null
+                if (!hasNdsMagic(header)) return null
                 val bannerOffset = readLe32(header, 0x68)
                 if (bannerOffset < 0x200) return null
-                if (!skipFully(input, bannerOffset.toLong() - header.size)) return null
-                val banner = ByteArray(0x240)
-                if (!readFully(input, banner)) return null
-                val version = (banner[0].toInt() and 0xFF) or ((banner[1].toInt() and 0xFF) shl 8)
-                if (version !in intArrayOf(1, 2, 3, 0x0103)) return null
-                decode(banner)
+                if (!skipFully(input, bannerOffset.toLong() - HEADER_SIZE)) return null
+
+                val versionBytes = ByteArray(2)
+                if (!readFully(input, versionBytes)) return null
+                val version = readLe16(versionBytes, 0)
+                val dsi = version == DSI_VERSION
+                if (!dsi && version !in 1..3) return null
+
+                val banner = ByteArray(if (dsi) BANNER_DSI_BYTES else BANNER_DS_BYTES)
+                banner[0] = versionBytes[0]
+                banner[1] = versionBytes[1]
+                if (!readFully(input, banner, 2)) return null
+
+                decode(banner, dsi)
             }
         }.getOrNull()
-    }
 
-    private fun decode(banner: ByteArray): Bitmap {
-        val palette = IntArray(16)
-        for (i in 0 until 16) {
-            val v =
-                (banner[0x220 + i * 2].toInt() and 0xFF) or
-                    ((banner[0x221 + i * 2].toInt() and 0xFF) shl 8)
+    /**
+     * Every DS ROM carries 24 FF AE 51 at 0x0C; DSi-enhanced cartridges use 24 FF AE 53.
+     * Without this check a renamed non-ROM file would be parsed as a banner.
+     */
+    private fun hasNdsMagic(header: ByteArray): Boolean =
+        (header[0x0C].toInt() and 0xFF) == 0x24 &&
+            (header[0x0D].toInt() and 0xFF) == 0xFF &&
+            (header[0x0E].toInt() and 0xFF) == 0xAE &&
+            ((header[0x0F].toInt() and 0xFF) == 0x51 || (header[0x0F].toInt() and 0xFF) == 0x53)
+
+    private fun decode(banner: ByteArray, dsi: Boolean): Bitmap? {
+        val paletteSize = if (dsi) 256 else 16
+        val paletteOffset = if (dsi) DSI_PALETTE_OFFSET else DS_PALETTE_OFFSET
+        val palette = IntArray(paletteSize)
+        for (i in 0 until paletteSize) {
+            val at = paletteOffset + i * 2
+            if (at + 1 >= banner.size) return null
+            val v = readLe16(banner, at)
             val r = (v and 0x1F) shl 3
             val g = ((v shr 5) and 0x1F) shl 3
             val b = ((v shr 10) and 0x1F) shl 3
@@ -61,11 +92,21 @@ object NdsBannerIcon {
         for (tile in 0 until 16) {
             val tileX = (tile % 4) * 8
             val tileY = (tile / 4) * 8
+            val tileStart = ICON_OFFSET + tile * if (dsi) 64 else 32
             for (py in 0 until 8) {
                 for (px in 0 until 8) {
-                    val byte = banner[0x20 + tile * 32 + (py * 8 + px) / 2].toInt() and 0xFF
-                    val nibble = if (px % 2 == 0) byte and 0x0F else byte shr 4
-                    icon.setPixel(tileX + px, tileY + py, palette[nibble])
+                    val index =
+                        if (dsi) {
+                            val at = tileStart + py * 8 + px
+                            if (at >= banner.size) return null
+                            banner[at].toInt() and 0xFF
+                        } else {
+                            val at = tileStart + (py * 8 + px) / 2
+                            if (at >= banner.size) return null
+                            val byte = banner[at].toInt() and 0xFF
+                            if (px % 2 == 0) byte and 0x0F else byte shr 4
+                        }
+                    icon.setPixel(tileX + px, tileY + py, palette[index])
                 }
             }
         }
@@ -77,14 +118,17 @@ object NdsBannerIcon {
         return out
     }
 
+    private fun readLe16(b: ByteArray, off: Int): Int =
+        (b[off].toInt() and 0xFF) or ((b[off + 1].toInt() and 0xFF) shl 8)
+
     private fun readLe32(b: ByteArray, off: Int): Int =
         (b[off].toInt() and 0xFF) or
             ((b[off + 1].toInt() and 0xFF) shl 8) or
             ((b[off + 2].toInt() and 0xFF) shl 16) or
             ((b[off + 3].toInt() and 0xFF) shl 24)
 
-    private fun readFully(input: InputStream, buffer: ByteArray): Boolean {
-        var got = 0
+    private fun readFully(input: InputStream, buffer: ByteArray, offset: Int = 0): Boolean {
+        var got = offset
         while (got < buffer.size) {
             val n = input.read(buffer, got, buffer.size - got)
             if (n < 0) return false

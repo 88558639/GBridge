@@ -16,6 +16,7 @@ import androidx.tvprovider.media.tv.TvContractCompat
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.deeplink.DeepLink
+import com.swordfish.lemuroid.app.utils.games.GameUtils
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.flow.asFlow
@@ -154,7 +155,7 @@ class ChannelHandler(
         val preview =
             PreviewProgram.Builder()
                 .setChannelId(channelId)
-                .setTitle(game.title)
+                .setTitle(GameUtils.cleanTitle(game.title))
                 .setDescription(game.developer)
                 .setIntent(intent)
                 .setStartTimeUtcMillis(game.lastPlayedAt ?: 0)

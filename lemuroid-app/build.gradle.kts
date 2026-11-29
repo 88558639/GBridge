@@ -24,8 +24,8 @@ fun signingPassword(propertyName: String, environmentName: String): String =
 
 android {
     defaultConfig {
-        versionCode = 255
-        versionName = "1.1.1" // GBridge release version; keep in sync with Updater.APP_VERSION and the git tag
+        versionCode = 256
+        versionName = "1.1.2" // GBridge release version; keep in sync with Updater.APP_VERSION and the git tag
         applicationId = "cn.gbridge.zhag"
     }
     flavorDimensions += listOf("opensource", "cores")
@@ -139,6 +139,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(project(":retrograde-util"))
     implementation(project(":retrograde-app-shared"))
     implementation(project(":lemuroid-metadata-libretro-db"))

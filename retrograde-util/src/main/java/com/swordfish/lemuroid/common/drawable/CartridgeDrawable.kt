@@ -92,6 +92,17 @@ class CartridgeDrawable(
     private val path = Path()
     private val rect = RectF()
 
+    private data class LayoutKey(
+        val width: Int,
+        val maxHeight: Int,
+        val maxLines: Int,
+        val startSize: Float,
+    )
+
+    private var cachedLayoutKey: LayoutKey? = null
+    private var cachedLayout: StaticLayout? = null
+    private var cachedTextSize = 0f
+
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
@@ -321,6 +332,17 @@ class CartridgeDrawable(
         maxLines: Int,
         startSize: Float,
     ): StaticLayout {
+        // draw() runs on every frame while the library scrolls, and the loop below builds a
+        // StaticLayout per candidate size — pure allocation churn. Reuse the previous result
+        // for unchanged geometry, restoring paint.textSize because a cached layout renders
+        // with the size it was built at.
+        val key = LayoutKey(width, maxHeight, maxLines, startSize)
+        cachedLayout?.let {
+            if (cachedLayoutKey == key) {
+                paint.textSize = cachedTextSize
+                return it
+            }
+        }
         var size = startSize.coerceAtLeast(4f)
         var layout: StaticLayout
         while (true) {
@@ -336,6 +358,9 @@ class CartridgeDrawable(
             if (layout.height <= maxHeight || size <= 5f) break
             size *= 0.9f
         }
+        cachedLayoutKey = key
+        cachedLayout = layout
+        cachedTextSize = paint.textSize
         return layout
     }
 

@@ -17,52 +17,55 @@ import com.swordfish.lemuroid.common.graphics.ColorUtils
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 /**
- * Box art bundled in assets/covers.
+ * Box art bundled in assets/covers. Matching is filename-driven and happens in three
+ * layers, all of them pure string work so they can be unit-tested without Android:
  *
- * Matching is filename-driven: the cleaned ROM title (whitespace removed, console prefix
- * stripped) must contain a cover's core name, longest first, so 宝可梦黑2 wins over 宝可梦黑
- * and 宝可梦红宝石 wins over 宝可梦红. Chinese fan names go through [CN_ALIASES] and English
- * ROM names through [ALIASES]; both tables are applied longest-key-first so a longer
- * variant can never be eaten by a shorter one (灵魂之银 must not be reduced by 魂之银).
+ *  1. the normalised Chinese title contains the image's stem — longest stem first, so
+ *     `宝可梦黑2` wins over `宝可梦黑` and `宝可梦红宝石` over `宝可梦红`;
+ *  2. otherwise the stem minus its brand prefix must appear in the title (`口袋妖怪心金`
+ *     still finds `宝可梦心金`), which covers users who drop 宝可梦/口袋妖怪/…;
+ *  3. otherwise the space-free lowercase English title contains a squashed alias
+ *     (`Pokemon - Black Version 2` → `blackversion2` → 宝可梦黑2), longest alias first.
  */
 object BundledCovers {
     data class Model(val asset: String, val title: String, val systemId: String, val accent: Int)
 
-    private data class Asset(val core: String, val stem: String, val file: String)
+    /** Brand prefixes users may drop when renaming a ROM. */
+    private val BRAND_PREFIXES = listOf("精灵宝可梦", "宠物小精灵", "口袋怪兽", "口袋妖怪", "神奇宝贝", "宝可梦")
 
-    /** Console names commonly glued in front of a ROM title; stripped before matching. */
-    private val PREFIXES =
-        listOf("精灵宝可梦", "宝可梦", "神奇宝贝", "宠物小精灵", "口袋妖怪", "口袋怪兽")
-
-    /**
-     * Chinese fan names mapped to the canonical core name, longest key first.
-     * HeartGold: 心金 / 心之金 / 心灵之金 / 金之心 / 心灵金 / 金心.
-     * SoulSilver: 魂银 / 魂之银 / 灵魂之银 / 银之魂 / 灵魂银 / 银魂.
-     */
-    private val CN_ALIASES =
+    /** Spellings of the same game that must normalise onto one canonical stem. */
+    private val VARIANTS =
         listOf(
             "心灵之金" to "心金",
-            "金之心" to "心金",
             "心之金" to "心金",
             "心灵金" to "心金",
+            "金之心" to "心金",
             "金心" to "心金",
             "灵魂之银" to "魂银",
-            "银之魂" to "魂银",
             "魂之银" to "魂银",
             "灵魂银" to "魂银",
+            "银之魂" to "魂银",
             "银魂" to "魂银",
             "太阳" to "日",
             "月亮" to "月",
         ).sortedByDescending { it.first.length }
 
-    /** English ROM names mapped to the asset stem, longest key first. */
-    private val ALIASES =
+    /** English release names → canonical Chinese stem, matched against the squashed title. */
+    private val ENGLISH_ALIASES =
         listOf(
+            "heart gold" to "宝可梦心金",
             "heartgold" to "宝可梦心金",
+            "soul silver" to "宝可梦魂银",
             "soulsilver" to "宝可梦魂银",
+            "leaf green" to "宝可梦叶绿",
             "leafgreen" to "宝可梦叶绿",
+            "fire red" to "宝可梦火红",
             "firered" to "宝可梦火红",
+            "black version 2" to "宝可梦黑2",
+            "black 2" to "宝可梦黑2",
             "black2" to "宝可梦黑2",
+            "white version 2" to "宝可梦白2",
+            "white 2" to "宝可梦白2",
             "white2" to "宝可梦白2",
             "platinum" to "宝可梦白金",
             "diamond" to "宝可梦钻石",
@@ -82,53 +85,69 @@ object BundledCovers {
             "green" to "宝可梦绿",
             "blue" to "宝可梦蓝",
             "red" to "宝可梦红",
-        ).sortedByDescending { it.first.length }
+        ).map { squashEnglish(it.first) to it.second }
+            .sortedByDescending { it.first.length }
 
-    @Volatile private var cached: List<Asset>? = null
+    @Volatile private var cached: List<Pair<String, String>>? = null
 
-    /** Bundled covers, longest core name first so a longer match always wins. */
-    private fun assets(context: Context): List<Asset> {
+    /** (filename stem, full filename), longest stem first. */
+    private fun assets(context: Context): List<Pair<String, String>> {
         cached?.let { return it }
         return synchronized(this) {
             cached
                 ?: runCatching {
                     context.assets.list("covers")
                         ?.filter { it.endsWith(".jpg") || it.endsWith(".png") }
-                        ?.map {
-                            val stem = it.substringBeforeLast('.')
-                            Asset(stripPrefixes(stem), stem, it)
-                        }
-                        ?.sortedByDescending { it.core.length }
+                        ?.map { it.substringBeforeLast('.') to it }
+                        ?.sortedByDescending { it.first.length }
                         ?: emptyList()
-                }.getOrDefault(emptyList()).also { cached = it }
+                }.getOrDefault(emptyList()).also { if (it.isNotEmpty()) cached = it }
         }
     }
 
-    private fun stripPrefixes(name: String): String = PREFIXES.fold(name.lowercase()) { acc, p -> acc.replace(p, "") }
+    fun modelFor(context: Context, game: Game): Model? {
+        val clean = GameUtils.cleanTitle(game.title)
+        val list = assets(context)
+        val stem = pickStem(clean, list.map { it.first }) ?: return null
+        val asset = list.firstOrNull { it.first == stem }?.second ?: return null
+        return Model(asset, clean, game.systemId, ColorUtils.randomColor(game.title))
+    }
 
-    /** Normalizes a ROM title for matching: no whitespace, console prefix and fan names unified. */
-    private fun normalize(title: String): String {
-        var out = stripPrefixes(title).replace(Regex("\\s+"), "")
-        CN_ALIASES.forEach { (from, to) -> out = out.replace(from, to) }
+    /** Pure matcher: returns the asset stem to use, or null when nothing matches. */
+    internal fun pickStem(
+        cleanTitle: String,
+        stems: List<String>,
+        aliases: List<Pair<String, String>> = ENGLISH_ALIASES,
+    ): String? {
+        val compact = normaliseChinese(cleanTitle)
+        for (stem in stems.sortedByDescending { it.length }) {
+            if (compact.contains(stem)) return stem
+            val core = stemCore(stem)
+            // A two-character-or-longer core may appear anywhere (黑2 in 宝可梦黑2汉化版), but a
+            // single character only counts as a title suffix — otherwise 宝可梦日月 would match 月
+            // and any mention of 黑 anywhere would match 宝可梦黑.
+            if (core.length >= 2 && compact.contains(core)) return stem
+            if (core.length == 1 && compact.endsWith(core)) return stem
+        }
+        val squashed = squashEnglish(cleanTitle)
+        return aliases.firstOrNull { squashed.contains(it.first) }?.second
+    }
+
+    private fun normaliseChinese(title: String): String {
+        var out = title.filterNot { it.isWhitespace() }
+        for ((from, to) in VARIANTS) out = out.replace(from, to)
         return out
     }
 
-    fun modelFor(
-        context: Context,
-        game: Game,
-    ): Model? {
-        val clean = GameUtils.cleanTitle(game.title)
-        val compact = normalize(clean)
-        val list = assets(context)
-        val matched =
-            list.firstOrNull { it.core.isNotEmpty() && compact.contains(it.core) }
-                ?: ALIASES
-                    .firstOrNull { compact.contains(it.first) }
-                    ?.second
-                    ?.let { stem -> list.firstOrNull { it.stem == stem } }
-                ?: return null
-        return Model(matched.file, clean, game.systemId, ColorUtils.randomColor(game.title))
+    private fun stemCore(stem: String): String {
+        val prefix = BRAND_PREFIXES.firstOrNull { stem.startsWith(it) } ?: return stem
+        return stem.removePrefix(prefix)
     }
+
+    private fun squashEnglish(title: String): String =
+        title
+            .lowercase()
+            .filterNot { it.isWhitespace() || it == '-' || it == '_' || it == '.' || it == ':' }
 }
 
 /** Coil fetcher rendering bundled box art onto the system's cartridge silhouette. */

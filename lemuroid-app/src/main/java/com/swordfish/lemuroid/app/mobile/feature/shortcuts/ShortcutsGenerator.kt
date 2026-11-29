@@ -10,6 +10,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.deeplink.DeepLink
+import com.swordfish.lemuroid.app.utils.games.GameUtils
 import com.swordfish.lemuroid.common.bitmap.cropToSquare
 import com.swordfish.lemuroid.common.bitmap.toBitmap
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -38,9 +39,8 @@ class ShortcutsGenerator(
 
         val shortcutInfo =
             ShortcutInfo.Builder(appContext, "game_${game.id}")
-                .setShortLabel(game.title)
-                .setLongLabel(game.title)
-                .setIntent(DeepLink.launchIntentForGame(appContext, game))
+                .setShortLabel(GameUtils.cleanTitle(game.title))
+                .setLongLabel(GameUtils.cleanTitle(game.title))                .setIntent(DeepLink.launchIntentForGame(appContext, game))
                 .setIcon(Icon.createWithBitmap(bitmap))
                 .build()
 
