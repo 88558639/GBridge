@@ -1,6 +1,6 @@
 # GBridge
 
-<p align="center"><img src="lemuroid-app/src/main/res/mipmap-xxxhdpi/lemuroid_launcher.png" width="96" alt="GBridge Logo"></p>
+<p align="center"><img src="docs/icon.png" width="96" alt="GBridge Logo"></p>
 
 <p align="center"><strong>掌机模拟 · Lemuroid 定制版</strong></p>
 
