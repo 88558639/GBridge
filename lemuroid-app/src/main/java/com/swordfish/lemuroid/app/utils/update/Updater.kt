@@ -35,7 +35,7 @@ object Updater {
      * Released version of GBridge. Keep this in sync with the GitHub Release tag (vX.Y.Z)
      * and with defaultConfig.versionName, which now tracks the GBridge release as well.
      */
-    const val APP_VERSION = "1.1.4"
+    const val APP_VERSION = "1.1.5"
 
     /**
      * Download mirrors, tried in order. Each entry is a prefix prepended to the raw GitHub

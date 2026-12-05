@@ -313,8 +313,12 @@ fun UpdateDialogs(controller: UpdateController) {
 }
 
 /** Lightly flattens GitHub markdown release notes into plain text. */
+/** Release notes end with a "SHA-256：`…`" line; that is for verification, not for the dialog. */
+private val shaFingerprintLine = Regex("(?i).*sha-?256.*[0-9a-f]{32,}.*")
+
 private fun plainNotes(md: String): String =
     md.lines()
         .map { it.replace(Regex("^#{1,6}\\s*"), "").replace(Regex("^[-*]\\s*"), "• ") }
         .filter { it.isNotBlank() }
+        .filterNot { shaFingerprintLine.containsMatchIn(it) }
         .joinToString("\n")
