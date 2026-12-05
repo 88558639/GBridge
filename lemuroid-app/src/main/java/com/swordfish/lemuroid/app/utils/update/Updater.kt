@@ -35,7 +35,7 @@ object Updater {
      * Released version of GBridge. Keep this in sync with the GitHub Release tag (vX.Y.Z)
      * and with defaultConfig.versionName, which now tracks the GBridge release as well.
      */
-    const val APP_VERSION = "1.1.3"
+    const val APP_VERSION = "1.1.4"
 
     /**
      * Download mirrors, tried in order. Each entry is a prefix prepended to the raw GitHub
@@ -250,6 +250,20 @@ object Updater {
         val slot = if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 12) "am" else "pm"
         prefs.edit().putString("date", today).putString("slot", slot).apply()
     }
+
+    /**
+     * Silent launch check: at most once per half-day, never shows any UI. The result stays in
+     * [silentUpdate] so the manual "check update" row can surface it without another request.
+     */
+    fun autoCheck(context: Context) {
+        if (!shouldAutoCheck(context)) return
+        markAutoChecked(context)
+        silentUpdate = check()
+        Log.i(TAG, "silent update check: ${silentUpdate?.version ?: "up to date"}")
+    }
+
+    /** Result of the last silent check; consumed by the manual path. */
+    @Volatile var silentUpdate: UpdateInfo? = null
 
     /** Deletes the cached APK when it byte-for-byte matches the installed one. */
     fun cleanupInstalledApk(context: Context) {

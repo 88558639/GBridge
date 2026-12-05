@@ -57,6 +57,7 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
+import com.swordfish.lemuroid.app.utils.update.Updater
 import com.swordfish.lemuroid.common.coroutines.safeLaunch
 import com.swordfish.lemuroid.ext.feature.review.ReviewManager
 import com.swordfish.lemuroid.lib.android.RetrogradeComponentActivity
@@ -73,6 +74,7 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import dagger.Provides
 import de.charlex.compose.material3.HtmlText
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import javax.inject.Inject
 
@@ -117,6 +119,12 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
         GlobalScope.safeLaunch {
             reviewManager.initialize(applicationContext)
+        }
+
+        // Silent update check on launch: no dialog, no toast, at most twice a day. The result
+        // is cached and only surfaced when the user taps "check update" in the settings.
+        GlobalScope.safeLaunch(Dispatchers.IO) {
+            Updater.autoCheck(applicationContext)
         }
 
         setContent {

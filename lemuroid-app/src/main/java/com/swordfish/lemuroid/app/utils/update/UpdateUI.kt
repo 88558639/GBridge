@@ -117,6 +117,12 @@ class UpdateController(
 ) {
     fun check() {
         if (isChecking()) return
+        // The launch check already asked GitHub; show that answer instead of asking again.
+        Updater.silentUpdate?.let {
+            Updater.silentUpdate = null
+            setAvailable(it)
+            return
+        }
         setChecking(true)
         scope.launch {
             val info = withContext(Dispatchers.IO) { Updater.check() }
