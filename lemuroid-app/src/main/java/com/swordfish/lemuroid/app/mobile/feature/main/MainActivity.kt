@@ -121,15 +121,18 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             reviewManager.initialize(applicationContext)
         }
 
-        // Silent update check on launch: no dialog, no toast, at most twice a day. The result
-        // is cached and only surfaced when the user taps "check update" in the settings.
-        GlobalScope.safeLaunch(Dispatchers.IO) {
-            Updater.autoCheck(applicationContext)
-        }
-
         setContent {
             val navController = rememberNavController()
             MainScreen(navController)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Silent update check on every foreground entry: no dialog, no toast. The result is
+        // cached and only surfaced when the user taps "check update" in the settings.
+        GlobalScope.safeLaunch(Dispatchers.IO) {
+            Updater.autoCheck()
         }
     }
 

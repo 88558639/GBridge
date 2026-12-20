@@ -11,10 +11,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 /**
  * In-app update, adapted from TopHalo (88558639/TopHalo) for GBridge.
@@ -35,7 +31,7 @@ object Updater {
      * Released version of GBridge. Keep this in sync with the GitHub Release tag (vX.Y.Z)
      * and with defaultConfig.versionName, which now tracks the GBridge release as well.
      */
-    const val APP_VERSION = "1.1.5"
+    const val APP_VERSION = "1.1.6"
 
     /**
      * Download mirrors, tried in order. Each entry is a prefix prepended to the raw GitHub
@@ -236,31 +232,23 @@ object Updater {
         context.startActivity(intent)
     }
 
-    /** Auto-check is limited to once per half-day: one in the morning, one in the afternoon. */
-    fun shouldAutoCheck(context: Context): Boolean {
-        val prefs = context.getSharedPreferences("update", Context.MODE_PRIVATE)
-        val today = SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date())
-        val slot = if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 12) "am" else "pm"
-        return prefs.getString("date", "") != today || prefs.getString("slot", "") != slot
-    }
-
-    fun markAutoChecked(context: Context) {
-        val prefs = context.getSharedPreferences("update", Context.MODE_PRIVATE)
-        val today = SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date())
-        val slot = if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 12) "am" else "pm"
-        prefs.edit().putString("date", today).putString("slot", slot).apply()
-    }
-
     /**
-     * Silent launch check: at most once per half-day, never shows any UI. The result stays in
-     * [silentUpdate] so the manual "check update" row can surface it without another request.
+     * Silent check, run every time the app comes to the foreground. It never shows any UI; the
+     * result stays in [silentUpdate] so the manual "check update" row can surface it without
+     * another request. A re-entry while a check is already running is ignored.
      */
-    fun autoCheck(context: Context) {
-        if (!shouldAutoCheck(context)) return
-        markAutoChecked(context)
-        silentUpdate = check()
-        Log.i(TAG, "silent update check: ${silentUpdate?.version ?: "up to date"}")
+    fun autoCheck() {
+        if (autoChecking) return
+        autoChecking = true
+        try {
+            silentUpdate = check()
+            Log.i(TAG, "silent update check: ${silentUpdate?.version ?: "up to date"}")
+        } finally {
+            autoChecking = false
+        }
     }
+
+    @Volatile private var autoChecking = false
 
     /** Result of the last silent check; consumed by the manual path. */
     @Volatile var silentUpdate: UpdateInfo? = null

@@ -53,6 +53,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.states.GameMenuStatesS
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.states.GameMenuStatesViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.game.GameScreenOrientation
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.common.kotlin.serializable
@@ -107,6 +108,11 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         )
 
         val extras = intent.extras
+
+        // Keep the menu in the same orientation as the game behind it, otherwise the window
+        // manager resolves this activity from the system setting and a landscape session
+        // snaps back to portrait as soon as the menu opens.
+        GameScreenOrientation.apply(this, intent.serializable<Game>(GameMenuContract.EXTRA_GAME)?.systemId)
 
         val gameMenuRequest =
             GameMenuRequest(

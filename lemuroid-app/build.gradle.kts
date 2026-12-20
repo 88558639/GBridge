@@ -24,8 +24,8 @@ fun signingPassword(propertyName: String, environmentName: String): String =
 
 android {
     defaultConfig {
-        versionCode = 259
-        versionName = "1.1.5" // GBridge release version; keep in sync with Updater.APP_VERSION and the git tag
+        versionCode = 260
+        versionName = "1.1.6" // GBridge release version; keep in sync with Updater.APP_VERSION and the git tag
         applicationId = "cn.gbridge.zhag"
     }
     flavorDimensions += listOf("opensource", "cores")
